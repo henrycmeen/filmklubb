@@ -21,7 +21,7 @@ export function useLeaderMotion(
   const previous = useRef<{
     leaderId: number;
     positions: ReturnType<typeof measure>;
-  }>(null);
+  } | null>(null);
   const animations = useRef(new Map<HTMLLIElement, Animation>());
 
   useLayoutEffect(() => {
