@@ -1,3 +1,4 @@
+import VideoNight from "@/components/VideoNight";
 import Head from "next/head";
 import { useRouter } from "next/router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -14,6 +15,7 @@ import {
   type FilmRoundSnapshot,
 } from "@/lib/filmRoundClient";
 import {
+  getCanonicalClubId,
   getActiveVoteBoardId,
   getFilmClubProgramme,
 } from "@/lib/filmClubProgramme";
@@ -272,6 +274,30 @@ export const ClubProgramHome = ({ clubSlug }: ClubProgramHomeProps) => {
     setLeader(null);
   }, [boardId]);
 
+  if (getCanonicalClubId(clubSlug) === "na") {
+    if (roundState.status === "idle" && !roundState.candidateIds?.length)
+      return <VideoNight key={clubSlug} clubSlug={clubSlug} />;
+    if (roundState.status === "open")
+      return (
+        <FilmVoteWall
+          key={JSON.stringify([
+            clubSlug,
+            roundState.boardId,
+            roundState.candidateIds,
+          ])}
+          boardId={roundState.boardId}
+          candidateIds={roundState.candidateIds}
+          onRoundClosed={handleRoundClosed}
+          renderWall={(live) => (
+            <VideoNight
+              clubSlug={clubSlug}
+              live={live}
+              date={scheduledAt ? formatFilmDate(scheduledAt) : undefined}
+            />
+          )}
+        />
+      );
+  }
   if (roundState.status === "closed") {
     return (
       <ClosedFilmRound
@@ -345,7 +371,7 @@ export const ClubProgramHome = ({ clubSlug }: ClubProgramHomeProps) => {
               aria-busy="true"
               aria-live="polite"
             >
-              <p>Henter avstemningen…</p>
+              <p className="sr-only">Henter avstemningen …</p>
             </section>
           ) : (
             <section className={styles.voteWallSection} aria-live="polite">

@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import logos from "@/data/filmCassetteLogos.json";
 import labels from "@/data/filmCassetteLabels.json";
 import { withBasePath } from "@/lib/basePath";
+import { cassetteWear } from "@/lib/cassetteArtwork";
 import styles from "@/styles/filmResultSpine.module.css";
+import plastic from "@/styles/vhsPlastic.module.css";
 
 const spineAsset = (name: string) =>
   withBasePath(`/VHS/program/result-spine/${name}.webp?v=2`);
@@ -12,10 +14,12 @@ export function FilmResultSpine({
   film,
   compact = false,
   eager = false,
+  hideEdition = false,
 }: {
   film: { title: string; year: number; coverImage: string };
   compact?: boolean;
   eager?: boolean;
+  hideEdition?: boolean;
 }) {
   const logo = logos[film.coverImage as keyof typeof logos];
   const backdrop = labels[film.coverImage as keyof typeof labels];
@@ -37,8 +41,9 @@ export function FilmResultSpine({
 
   return (
     <span
-      className={styles.spine}
+      className={`${styles.spine} ${plastic.finish}`}
       data-compact={compact}
+      data-vhs-wear={cassetteWear(film.coverImage)}
       role="img"
       aria-label={`${film.title}${film.year ? ` (${film.year})` : ""}`}
       // A missing CSS mask makes the entire spine transparent, including its title.
@@ -85,10 +90,12 @@ export function FilmResultSpine({
               <span>{film.title}</span>
             )}
           </span>
-          <span className={styles.edition}>
-            <b>VHS</b>
-            {film.year ? <small>{film.year}</small> : null}
-          </span>
+          {!hideEdition && (
+            <span className={styles.edition}>
+              <b>VHS</b>
+              {film.year ? <small>{film.year}</small> : null}
+            </span>
+          )}
         </span>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img

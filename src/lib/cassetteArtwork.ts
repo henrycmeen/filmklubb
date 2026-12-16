@@ -6,3 +6,12 @@ export function cassetteLabelImage(
 ) {
   return label && label !== failed ? label : cover;
 }
+
+/** Keep the same wear pattern for a cover in voting, results, and the archive. */
+export function cassetteWear(cover: string) {
+  let hash = 2166136261;
+  for (let index = 0; index < cover.length; index++) {
+    hash = Math.imul(hash ^ cover.charCodeAt(index), 16777619);
+  }
+  return (hash >>> 0) % 6;
+}

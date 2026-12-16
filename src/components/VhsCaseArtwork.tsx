@@ -1,9 +1,10 @@
 import { withBasePath } from "@/lib/basePath";
 import { useState } from "react";
-import { cassetteLabelImage } from "@/lib/cassetteArtwork";
+import { cassetteLabelImage, cassetteWear } from "@/lib/cassetteArtwork";
 import cassetteLogos from "@/data/filmCassetteLogos.json";
 import cassetteLabels from "@/data/filmCassetteLabels.json";
 import styles from "@/styles/filmClubProgram.module.css";
+import plastic from "@/styles/vhsPlastic.module.css";
 
 /** Shared artwork: the demo exercises the same layers as the vote wall. */
 export function VhsCaseArtwork({
@@ -77,7 +78,11 @@ export function VhsCaseArtwork({
           </span>
         </span>
       </span>
-      <span className={styles.voteCaseCover} aria-hidden="true">
+      <span
+        className={`${styles.voteCaseCover} ${plastic.finish}`}
+        data-vhs-wear={cassetteWear(coverImage)}
+        aria-hidden="true"
+      >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={withBasePath(coverImage)}

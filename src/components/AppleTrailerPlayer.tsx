@@ -173,7 +173,7 @@ export const AppleTrailerPlayer = forwardRef<YoutubeTrailerControls, Props>(
           "ManagedMediaSource" in window,
         appleWebKit: isAppleWebKitBrowser(navigator.vendor ?? ""),
       });
-      if (playback === "native") {
+      if (playback === "native" || props.hlsUrl.endsWith(".m4v")) {
         video.src = propsRef.current.hlsUrl;
         request();
       } else if (playback === "hls.js") {

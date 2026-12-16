@@ -1,4 +1,5 @@
 .spine {
+  --vhs-plastic-inset: 6% 1%;
   position: relative;
   display: block;
   width: 100%;
@@ -99,5 +100,6 @@
   opacity: var(--film-spine-plastic-opacity, 0.92);
 }
 .scratches {
-  opacity: var(--film-spine-scratch-opacity, 0.4);
+  opacity: calc(var(--film-spine-scratch-opacity, 0.4) * var(--vhs-scratch-opacity) * 2.5);
+  transform: scale(var(--vhs-scratch-x), var(--vhs-scratch-y));
 }
