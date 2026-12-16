@@ -1,3 +1,5 @@
-import { FilmClubDemo } from "@/components/FilmClubDemo";
+import VideoNight from "@/components/VideoNight";
 
-export default FilmClubDemo;
+export default function DemoHome() {
+  return <VideoNight />;
+}
