@@ -1,0 +1,59 @@
+.stock[data-stock="0"] {
+  --plastic: #292729;
+  --rim: #494346;
+  --sleeve: #383136;
+  --print: #f2dfbf;
+  --strip: #b47548;
+  --gloss: 0.27;
+  --wear: 0.36;
+}
+
+.stock[data-stock="1"] {
+  --plastic: #1b1d19;
+  --rim: #3b4035;
+  --sleeve: #2b3024;
+  --print: #dce4c2;
+  --strip: #859255;
+  --gloss: 0.16;
+  --wear: 0.54;
+}
+
+.stock[data-stock="2"] {
+  --plastic: #cdc3a8;
+  --rim: #f1e7cd;
+  --sleeve: #e1d8c3;
+  --print: #303230;
+  --strip: #686b66;
+  --gloss: 0.09;
+  --wear: 0.65;
+}
+
+.stock[data-stock="3"] {
+  --plastic: #583039;
+  --rim: #804953;
+  --sleeve: #683740;
+  --print: #f7e1cb;
+  --strip: #9eaa70;
+  --gloss: 0.32;
+  --wear: 0.24;
+}
+
+.stock[data-stock="4"] {
+  --plastic: #244346;
+  --rim: #3f6566;
+  --sleeve: #b7c4bf;
+  --print: #233538;
+  --strip: #984d44;
+  --gloss: 0.23;
+  --wear: 0.10;
+}
+
+.stock[data-stock="5"] {
+  --plastic: #413429;
+  --rim: #6d5840;
+  --sleeve: #b99753;
+  --print: #2b211b;
+  --strip: #8d413c;
+  --gloss: 0.19;
+  --wear: 0.48;
+}

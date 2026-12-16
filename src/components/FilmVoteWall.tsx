@@ -29,10 +29,18 @@ const FILM_BY_ID = new Map(
 const TMDB_SCORE_BY_FILM_ID = new Map(
   combinedFilmCatalogue.map((film) => [film.id, film.tmdbVoteAverage]),
 );
+const VOTE_POLL_INTERVAL_MS = 4_000;
 
 export type FilmVoteMovie = (typeof combinedFilmCatalogue)[number];
 
+export interface LiveWall {
+  films: FilmVoteMovie[];
+  leaderId: number | null;
+  selected: ReadonlySet<number>;
+  toggle: (id: number) => void;
+}
 interface FilmVoteWallProps {
+  renderWall?: (wall: LiveWall) => React.ReactNode;
   boardId: string;
   candidateIds?: ReadonlyArray<number>;
   onLeaderChange?: (film: FilmVoteMovie | null) => void;
@@ -57,6 +65,7 @@ const createInitialSnapshot = (
 export const FilmVoteWall = ({
   boardId,
   candidateIds,
+  renderWall,
   onLeaderChange,
   onRoundClosed,
 }: FilmVoteWallProps) => {
@@ -96,7 +105,10 @@ export const FilmVoteWall = ({
     createInitialSnapshot(boardId, candidateFilms),
   );
   const [isAuthoritativeSnapshot, setIsAuthoritativeSnapshot] = useState(false);
+  const [snapshotLoadFailed, setSnapshotLoadFailed] = useState(false);
+  const [failedFilm, setFailedFilm] = useState<FilmVoteMovie | null>(null);
   const snapshotRef = useRef(snapshot);
+  const voteSessionRef = useRef<AbortController | null>(null);
   const activeBoardIdRef = useRef(boardId);
   const itemNodes = useRef(new Map<number, HTMLLIElement>());
   const previousSlots = useRef(new Map<number, SlotPosition>());
@@ -192,13 +204,16 @@ export const FilmVoteWall = ({
               signal,
             },
       );
+      if (signal?.aborted) {
+        return;
+      }
       if (response.status === 409) {
         roundClosedRef.current = true;
         onRoundClosed?.();
         return;
       }
       if (!response.ok) {
-        return;
+        throw new Error(`Voting request failed (${response.status}).`);
       }
 
       const parsed = parseFilmVoteSnapshot(
@@ -206,7 +221,10 @@ export const FilmVoteWall = ({
         boardId,
         allowedFilmIds,
       );
-      if (parsed) {
+      if (!parsed) {
+        throw new Error("Voting response did not match the round.");
+      }
+      if (!signal?.aborted) {
         applySnapshot(parsed);
       }
     },
@@ -220,56 +238,67 @@ export const FilmVoteWall = ({
     snapshotRef.current = initialSnapshot;
     setSnapshot(initialSnapshot);
     setIsAuthoritativeSnapshot(false);
+    setSnapshotLoadFailed(false);
+    setFailedFilm(null);
     pendingFilmIds.current.clear();
     setPendingVoteStates(new Map());
     setSuppressedPreviewFilmIds(new Set());
-    let isCancelled = false;
     let pollTimer: number | undefined;
     let pollInFlight = false;
     const controller = new AbortController();
+    voteSessionRef.current = controller;
 
-    const refresh = async () => {
-      if (pollInFlight || roundClosedRef.current) {
+    const canPoll = () =>
+      !controller.signal.aborted &&
+      !roundClosedRef.current &&
+      document.visibilityState === "visible";
+
+    const clearPollTimer = () => {
+      if (pollTimer !== undefined) {
+        window.clearTimeout(pollTimer);
+        pollTimer = undefined;
+      }
+    };
+
+    const poll = async () => {
+      clearPollTimer();
+      if (!canPoll() || pollInFlight) {
         return;
       }
 
       pollInFlight = true;
       try {
         await loadSnapshot(undefined, controller.signal);
-      } catch (error) {
-        if (!(error instanceof DOMException && error.name === "AbortError")) {
-          // Keep the wall usable with its last confirmed ordering.
+        if (canPoll()) setSnapshotLoadFailed(false);
+      } catch {
+        if (!controller.signal.aborted) {
+          setSnapshotLoadFailed(true);
         }
       } finally {
         pollInFlight = false;
-      }
-    };
-
-    const poll = async () => {
-      await refresh();
-
-      if (!isCancelled && !roundClosedRef.current) {
-        pollTimer = window.setTimeout(() => void poll(), 1_500);
+        if (canPoll()) {
+          pollTimer = window.setTimeout(
+            () => void poll(),
+            VOTE_POLL_INTERVAL_MS,
+          );
+        }
       }
     };
 
     const refreshWhenVisible = () => {
-      if (document.visibilityState === "visible") {
-        void refresh();
-      }
+      void poll();
     };
 
     window.addEventListener("focus", refreshWhenVisible);
+    window.addEventListener("online", refreshWhenVisible);
     document.addEventListener("visibilitychange", refreshWhenVisible);
     void poll();
     return () => {
-      isCancelled = true;
       controller.abort();
       window.removeEventListener("focus", refreshWhenVisible);
+      window.removeEventListener("online", refreshWhenVisible);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
-      if (pollTimer !== undefined) {
-        window.clearTimeout(pollTimer);
-      }
+      clearPollTimer();
     };
   }, [boardId, candidateFilms, loadSnapshot]);
 
@@ -350,13 +379,22 @@ export const FilmVoteWall = ({
     previousRanks.current.clear();
   }, [snapshot.ranking]);
 
-  const toggleVoteForFilm = async (filmId: number, hasVoted: boolean) => {
-    if (roundClosedRef.current || pendingFilmIds.current.has(filmId)) {
+  const toggleVoteForFilm = async (film: FilmVoteMovie, hasVoted: boolean) => {
+    const { id: filmId } = film;
+    const signal = voteSessionRef.current?.signal;
+    if (
+      !isAuthoritativeSnapshot ||
+      !signal ||
+      signal.aborted ||
+      roundClosedRef.current ||
+      pendingFilmIds.current.has(filmId)
+    ) {
       return;
     }
 
     const { nextHasVoted } = getVoteToggleInteraction(hasVoted);
     pendingFilmIds.current.add(filmId);
+    setFailedFilm(null);
     // Let the clicked pose finish before hinting at the reverse action.
     setSuppressedPreviewFilmIds((current) => {
       const next = new Set(current);
@@ -369,21 +407,66 @@ export const FilmVoteWall = ({
       return next;
     });
     try {
-      await loadSnapshot({ filmId, hasVoted: nextHasVoted });
+      await loadSnapshot({ filmId, hasVoted: nextHasVoted }, signal);
     } catch {
-      // A failed change returns the case to its last confirmed vote state.
+      if (!signal.aborted) {
+        setFailedFilm(film);
+      }
     } finally {
-      pendingFilmIds.current.delete(filmId);
-      setPendingVoteStates((current) => {
-        const next = new Map(current);
-        next.delete(filmId);
-        return next;
-      });
+      if (!signal.aborted) {
+        pendingFilmIds.current.delete(filmId);
+        setPendingVoteStates((current) => {
+          const next = new Map(current);
+          next.delete(filmId);
+          return next;
+        });
+      }
     }
   };
 
+  if (renderWall && isAuthoritativeSnapshot && rankedFilms.length) {
+    const selected = new Set(votedFilmIds);
+    for (const [id, voted] of pendingVoteStates) {
+      if (voted) selected.add(id);
+      else selected.delete(id);
+    }
+    return (
+      <>
+        {failedFilm && (
+          <p role="alert">
+            Kunne ikke oppdatere stemmen på {failedFilm.title}. Prøv igjen.
+          </p>
+        )}
+        {renderWall({
+          films: rankedFilms.map(({ film }) => film),
+          leaderId: getPublishedVoteTrailerFilmId(
+            snapshot,
+            true,
+            TMDB_SCORE_BY_FILM_ID,
+          ),
+          selected,
+          toggle: (id) => {
+            const film = FILM_BY_ID.get(id);
+            if (film) void toggleVoteForFilm(film, votedFilmIds.has(id));
+          },
+        })}
+      </>
+    );
+  }
   return (
     <section className={styles.voteWallSection} id="stem">
+      {!isAuthoritativeSnapshot && (
+        <p className="sr-only" role="status">
+          {snapshotLoadFailed
+            ? "Får ikke kontakt. Prøver igjen automatisk."
+            : "Klargjør avstemningen …"}
+        </p>
+      )}
+      {failedFilm && (
+        <p className="sr-only" role="alert">
+          Kunne ikke oppdatere stemmen på {failedFilm.title}. Prøv igjen.
+        </p>
+      )}
       <ol
         className={styles.voteGrid}
         aria-busy={!isAuthoritativeSnapshot}
@@ -399,7 +482,6 @@ export const FilmVoteWall = ({
             isAuthoritativeSnapshot,
             film.id,
           );
-          const rank = index + 1;
           const caseState = getVoteCaseState({
             hasVoted: displayedHasVoted,
             isLeader,
@@ -419,25 +501,22 @@ export const FilmVoteWall = ({
               <button
                 className={styles.voteFilm}
                 type="button"
-                aria-label={
-                  displayedHasVoted
-                    ? `Fjern stemmen fra ${film.title}. Plass ${rank}.`
-                    : `Stem på ${film.title}. Plass ${rank}.`
-                }
-                aria-busy={isPending || undefined}
-                aria-pressed={displayedHasVoted}
+                aria-label={`Stem på ${film.title}`}
+                aria-disabled={isPending || undefined}
+                aria-pressed={hasVoted}
+                data-vote-error={failedFilm?.id === film.id || undefined}
                 data-case-open={caseState.isOpen}
                 data-cassette-position={caseState.cassettePosition}
                 data-leader={isLeader}
                 data-suppress-preview={suppressPreview || undefined}
                 onBlur={() => clearSuppressedPreview(film.id)}
-                onClick={() => void toggleVoteForFilm(film.id, hasVoted)}
+                onClick={() => void toggleVoteForFilm(film, hasVoted)}
                 onPointerLeave={() => clearSuppressedPreview(film.id)}
               >
                 <VhsCaseArtwork
                   coverImage={film.coverImage}
                   title={film.title}
-                  eager={index < 30}
+                  eager={index < 12}
                 />
               </button>
             </li>

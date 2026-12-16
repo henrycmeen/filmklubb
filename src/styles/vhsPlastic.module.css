@@ -1,0 +1,96 @@
+.finish {
+  --vhs-reflection: 114deg;
+  --vhs-sheen: 0.16;
+  --vhs-scuff-x: 9%;
+  --vhs-scuff-y: 10%;
+  --vhs-scuff-angle: -28deg;
+  --vhs-scratch-x: 1;
+  --vhs-scratch-y: 1;
+  --vhs-scratch-opacity: 0.35;
+}
+
+.finish[data-vhs-wear="1"] {
+  --vhs-reflection: 125deg;
+  --vhs-sheen: 0.25;
+  --vhs-scuff-x: 93%;
+  --vhs-scuff-y: 17%;
+  --vhs-scuff-angle: 14deg;
+  --vhs-scratch-x: -1;
+  --vhs-scratch-opacity: 0.51;
+}
+
+.finish[data-vhs-wear="2"] {
+  --vhs-reflection: 71deg;
+  --vhs-sheen: 0.1;
+  --vhs-scuff-x: 13%;
+  --vhs-scuff-y: 90%;
+  --vhs-scuff-angle: 73deg;
+  --vhs-scratch-y: -1;
+  --vhs-scratch-opacity: 0.66;
+}
+
+.finish[data-vhs-wear="3"] {
+  --vhs-reflection: 101deg;
+  --vhs-sheen: 0.22;
+  --vhs-scuff-x: 87%;
+  --vhs-scuff-y: 88%;
+  --vhs-scuff-angle: -58deg;
+  --vhs-scratch-x: -1;
+  --vhs-scratch-y: -1;
+}
+
+.finish[data-vhs-wear="4"] {
+  --vhs-reflection: 82deg;
+  --vhs-sheen: 0.14;
+  --vhs-scuff-x: 91%;
+  --vhs-scuff-y: 47%;
+  --vhs-scuff-angle: 54deg;
+  --vhs-scratch-x: -1;
+  --vhs-scratch-opacity: 0.58;
+}
+
+.finish[data-vhs-wear="5"] {
+  --vhs-reflection: 141deg;
+  --vhs-sheen: 0.28;
+  --vhs-scuff-x: 55%;
+  --vhs-scuff-y: 7%;
+  --vhs-scuff-angle: -8deg;
+  --vhs-scratch-y: -1;
+  --vhs-scratch-opacity: 0.23;
+}
+
+.finish::before,
+.finish::after {
+  content: "";
+  position: absolute;
+  inset: var(--vhs-plastic-inset, 1% 2%);
+  z-index: 3;
+  pointer-events: none;
+  border-radius: 3px;
+}
+
+.finish::before {
+  background: linear-gradient(
+    var(--vhs-reflection),
+    transparent 16%,
+    rgb(219 235 255 / var(--vhs-sheen)) 22%,
+    rgb(219 235 255 / 5%) 34%,
+    transparent 49%
+  );
+  box-shadow:
+    inset 1px 1px 2px rgb(255 255 255 / 32%),
+    inset -1px -1px 2px rgb(179 204 232 / 16%);
+}
+
+.finish::after {
+  background:
+    linear-gradient(96deg, #e9edf178, transparent) 0 3px / 80% 1px no-repeat,
+    linear-gradient(88deg, transparent, #e9edf14d, transparent) 3px 6px / 86% 1px no-repeat,
+    linear-gradient(94deg, #bfc7d153, transparent) 0 9px / 52% 1px no-repeat;
+  inset: auto;
+  top: var(--vhs-scuff-y);
+  left: var(--vhs-scuff-x);
+  width: 21%;
+  height: 11px;
+  transform: translate(-50%, -50%) rotate(var(--vhs-scuff-angle));
+}
