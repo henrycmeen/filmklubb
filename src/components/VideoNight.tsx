@@ -189,7 +189,7 @@ export default function VideoNight({
   live?: LiveWall;
   date?: string;
 }) {
-  const demo = useVideoNight();
+  const demo = useVideoNight(clubSlug);
   const { theme } = demo;
   const { selected, toggle } = live ?? demo;
   const archive = useArchive(clubSlug);
@@ -431,7 +431,7 @@ export default function VideoNight({
         </div>
         <section className={s.archive} aria-labelledby="archive-title">
           <h2 id="archive-title" className={program.sectionLabel}>
-            Tidligere visninger
+            {clubSlug ? "Tidligere visninger" : "Tidligere visninger · demo"}
           </h2>
           <ul>
             {archive.failed && clubSlug && (

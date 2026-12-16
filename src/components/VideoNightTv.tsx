@@ -118,43 +118,73 @@ export function VideoNightTv({
     const ctx = canvas?.getContext("2d");
     if (!video || !canvas || !ctx) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const draw = () => {
+    let visible = false;
+    let lastDraw = 0;
+    let frame: number | undefined;
+    let timer: number | undefined;
+
+    function stop() {
+      if (frame !== undefined) video?.cancelVideoFrameCallback(frame);
+      window.clearTimeout(timer);
+      frame = timer = undefined;
+      lastDraw = 0;
+    }
+
+    const draw = (now: number) => {
+      frame = timer = undefined;
       if (
+        !visible ||
         document.hidden ||
         reduced.matches ||
         video.paused ||
-        video.readyState < 2
+        video.ended
       )
         return;
-      const w = video.videoWidth;
-      const h = video.videoHeight;
-      const side = Math.min(w, h);
-      if (!side) return;
-      ctx.drawImage(
-        video,
-        (w - side) / 2,
-        (h - side) / 2,
-        side,
-        side,
-        0,
-        0,
-        canvas.width,
-        canvas.height,
-      );
-      ctx.globalAlpha = 0.45;
-    };
-    let timer: number | undefined;
-    const observer = new IntersectionObserver(([entry]) => {
-      window.clearInterval(timer);
-      if (entry?.isIntersecting) {
-        draw();
-        timer = window.setInterval(draw, 120);
+      // Sample decoded frames at most 24 times/s. Cap the elapsed time so a
+      // buffering pause cannot make the first frame after it flash at full strength.
+      const elapsed = lastDraw ? now - lastDraw : 42;
+      const side = Math.min(video.videoWidth, video.videoHeight);
+      if (side && video.readyState >= 2 && !video.seeking && elapsed >= 40) {
+        ctx.globalAlpha = 1 - Math.exp(-Math.min(elapsed, 80) / 310);
+        ctx.drawImage(
+          video,
+          (video.videoWidth - side) / 2,
+          (video.videoHeight - side) / 2,
+          side,
+          side,
+          0,
+          0,
+          canvas.width,
+          canvas.height,
+        );
+        lastDraw = now;
       }
+      if (typeof video.requestVideoFrameCallback === "function") {
+        frame = video.requestVideoFrameCallback(draw);
+      } else {
+        timer = window.setTimeout(() => draw(performance.now()), 50);
+      }
+    };
+    const sync = () => {
+      stop();
+      draw(performance.now());
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = !!entry?.isIntersecting;
+      sync();
     });
     observer.observe(video);
+    video.addEventListener("playing", sync);
+    video.addEventListener("pause", stop);
+    document.addEventListener("visibilitychange", sync);
+    reduced.addEventListener("change", sync);
     return () => {
       observer.disconnect();
-      window.clearInterval(timer);
+      video.removeEventListener("playing", sync);
+      video.removeEventListener("pause", stop);
+      document.removeEventListener("visibilitychange", sync);
+      reduced.removeEventListener("change", sync);
+      stop();
     };
   }, [kind, ready]);
 

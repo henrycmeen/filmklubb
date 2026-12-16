@@ -90,14 +90,13 @@ const history = [
 
 type Selections = Record<Theme, ReadonlySet<number>>;
 
-const storageKey = "filmklubb:videokvelden:demo:votes";
 const emptySelections: Selections = {
   Midnatt: new Set(),
   Skrekk: new Set(),
   Jul: new Set(),
 };
 
-function readSelections(): Selections {
+function readSelections(storageKey: string): Selections {
   try {
     const value: unknown = JSON.parse(
       window.localStorage.getItem(storageKey) ?? "null",
@@ -126,10 +125,10 @@ function readSelections(): Selections {
   }
 }
 
-function createSelectionStore() {
+function createSelectionStore(storageKey: string) {
   let selections: Selections | undefined;
   const listeners = new Set<() => void>();
-  const getSnapshot = () => (selections ??= readSelections());
+  const getSnapshot = () => (selections ??= readSelections(storageKey));
 
   return {
     getSnapshot,
@@ -161,9 +160,15 @@ function createSelectionStore() {
   };
 }
 
-export function useVideoNight() {
+export function useVideoNight(clubSlug?: string) {
   const [themeIndex, setThemeIndex] = useState(0);
-  const [store] = useState(createSelectionStore);
+  const [store] = useState(() =>
+    createSelectionStore(
+      clubSlug
+        ? "filmklubb:videokvelden:examples:" + clubSlug
+        : "filmklubb:videokvelden:demo:votes",
+    ),
+  );
   const selections = useSyncExternalStore(
     store.subscribe,
     store.getSnapshot,
