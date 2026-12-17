@@ -119,19 +119,22 @@ export function VideoNightTv({
     if (!video || !canvas || !ctx) return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     let visible = false;
+    // Keep the latest decoded crop separate from the projected light. This
+    // lets the glow ease towards a frame even between irregular video updates.
+    const sample = document.createElement("canvas");
+    sample.width = canvas.width;
+    sample.height = canvas.height;
+    const sourceCtx = sample.getContext("2d");
+    if (!sourceCtx) return;
+    let frame = 0;
     let lastDraw = 0;
-    let frame: number | undefined;
-    let timer: number | undefined;
-
+    let lastSample = -1;
+    let lastVideoTime = -1;
     function stop() {
-      if (frame !== undefined) video?.cancelVideoFrameCallback(frame);
-      window.clearTimeout(timer);
-      frame = timer = undefined;
+      cancelAnimationFrame(frame);
       lastDraw = 0;
     }
-
     const draw = (now: number) => {
-      frame = timer = undefined;
       if (
         !visible ||
         document.hidden ||
@@ -140,13 +143,18 @@ export function VideoNightTv({
         video.ended
       )
         return;
-      // Sample decoded frames at most 24 times/s. Cap the elapsed time so a
-      // buffering pause cannot make the first frame after it flash at full strength.
-      const elapsed = lastDraw ? now - lastDraw : 42;
+      frame = requestAnimationFrame(draw);
+      const elapsed = lastDraw ? now - lastDraw : 32;
+      if (elapsed < 28) return;
       const side = Math.min(video.videoWidth, video.videoHeight);
-      if (side && video.readyState >= 2 && !video.seeking && elapsed >= 40) {
-        ctx.globalAlpha = 1 - Math.exp(-Math.min(elapsed, 80) / 310);
-        ctx.drawImage(
+      if (
+        side &&
+        video.readyState >= 2 &&
+        !video.seeking &&
+        video.currentTime !== lastVideoTime &&
+        (lastSample < 0 || now - lastSample >= 48)
+      ) {
+        sourceCtx.drawImage(
           video,
           (video.videoWidth - side) / 2,
           (video.videoHeight - side) / 2,
@@ -154,20 +162,20 @@ export function VideoNightTv({
           side,
           0,
           0,
-          canvas.width,
-          canvas.height,
+          sample.width,
+          sample.height,
         );
-        lastDraw = now;
+        lastVideoTime = video.currentTime;
+        lastSample = now;
       }
-      if (typeof video.requestVideoFrameCallback === "function") {
-        frame = video.requestVideoFrameCallback(draw);
-      } else {
-        timer = window.setTimeout(() => draw(performance.now()), 50);
-      }
+      if (lastSample < 0 || now - lastSample > 1500) return;
+      ctx.globalAlpha = 1 - Math.exp(-Math.min(elapsed, 55) / 390);
+      ctx.drawImage(sample, 0, 0);
+      lastDraw = now;
     };
     const sync = () => {
       stop();
-      draw(performance.now());
+      frame = requestAnimationFrame(draw);
     };
     const observer = new IntersectionObserver(([entry]) => {
       visible = !!entry?.isIntersecting;

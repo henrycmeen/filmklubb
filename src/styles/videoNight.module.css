@@ -65,7 +65,7 @@
   height: 116%;
   inset: -8%;
   transform: translateZ(0);
-  filter: blur(23cqw) saturate(1.53) brightness(2.2);
+  filter: blur(23cqw) saturate(1.6) brightness(2.75);
   opacity: 0.9;
 }
 /* Blur the composited frame for the cross-origin YouTube fallback. */
@@ -73,8 +73,8 @@
   position: absolute;
   inset: -95% -98%;
   pointer-events: none;
-  -webkit-backdrop-filter: blur(26cqw) saturate(1.5) brightness(2.55);
-  backdrop-filter: blur(26cqw) saturate(1.5) brightness(2.55);
+  -webkit-backdrop-filter: blur(26cqw) saturate(1.5) brightness(2.95);
+  backdrop-filter: blur(26cqw) saturate(1.5) brightness(2.95);
   mask-image: radial-gradient(ellipse closest-side, black 53%, transparent 97%),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='2.8'/%3E%3C/svg%3E");
   mask-position: center;
@@ -855,4 +855,41 @@
   .set:has([data-running="true"]) .fallbackLight {
     display: block;
   }
+}
+
+.set:has(.glow) .fallbackLight {
+  display: block;
+  opacity: 0.1;
+  animation: lightIn 0.65s ease-out;
+}
+.room[data-simple="true"] .set:has([data-still]) .fallbackLight {
+  display: block;
+  opacity: 0.45;
+}
+.room[data-simple="true"] .case,
+.room[data-simple="true"] .box,
+.room[data-simple="true"] .archiveCase {
+  transform: none;
+  transition: none;
+  animation: none;
+}
+.room[data-simple="true"] .spine,
+.room[data-simple="true"] .edge,
+.room[data-simple="true"] .top {
+  display: none;
+}
+.room[data-simple="true"] .case[aria-pressed="true"] {
+  outline: 2px solid var(--lamp);
+  outline-offset: 3px;
+}
+.stillTitle {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 20% 6% 6%;
+  background: linear-gradient(transparent, #050505df);
+  font-weight: 800;
+  font-size: clamp(18px, 5cqw, 32px);
+  text-shadow: 0 2px 5px black;
 }

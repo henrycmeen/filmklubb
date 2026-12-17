@@ -199,3 +199,6 @@ export function useVideoNight(clubSlug?: string) {
 
   return { films, selected, leader, toggle, reset, history, theme, cycleTheme };
 }
+
+export const exampleFilms=filmsByTheme.Midnatt;
+export const exampleHistory=history;
