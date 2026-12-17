@@ -1,3 +1,4 @@
+import { useRouter } from "next/router";
 import Head from "next/head";
 import {
   useCallback,
@@ -189,6 +190,15 @@ export default function VideoNight({
   live?: LiveWall;
   date?: string;
 }) {
+  const { query } = useRouter();
+  const [failed, setFailed] = useState(false);
+  const simple =
+    query.visning === "enkel" ||
+    failed ||
+    typeof IntersectionObserver === "undefined" ||
+    typeof ResizeObserver === "undefined" ||
+    !window.CSS?.supports("transform-style", "preserve-3d") ||
+    !document.createElement("video").canPlayType?.("video/mp4");
   const demo = useVideoNight(clubSlug);
   const { theme } = demo;
   const { selected, toggle } = live ?? demo;
@@ -233,7 +243,7 @@ export default function VideoNight({
     setPlaying(true);
   }
   const { tvRef, bind, cancel } = useCaseDrag(previewFilm, (id) => {
-    void lookupTrailer(id);
+    if (!simple) void lookupTrailer(id);
   });
   const [openDate, setOpenDate] = useState<string | null>(null);
   const openScreening = useRef<HTMLLIElement>(null);
@@ -268,9 +278,8 @@ export default function VideoNight({
     return () => window.removeEventListener("keydown", onEscape);
   }, [preview, printing]);
   const onFailure = useCallback(() => {
-    if (preview) followLeader();
-    else setPlaying(false);
-  }, [preview]);
+    setFailed(true);
+  }, []);
   function play() {
     if (preview) {
       followLeader();
@@ -296,6 +305,7 @@ export default function VideoNight({
     <main
       className={s.room}
       data-theme={theme}
+      data-simple={simple}
       style={
         {
           "--scene": 'url("' + withBasePath(film.still) + '")',
@@ -326,6 +336,20 @@ export default function VideoNight({
           <div ref={tvRef} className={program.nextTv + " " + s.tv}>
             {live?.leaderId === null && !preview ? (
               <StaticFilmTv />
+            ) : simple ? (
+              <div className={program.nextTvScreen} data-still={film.id}>
+                <div className={s.still} role="img" aria-label={film.title} />
+                <span className={s.tracking} aria-hidden="true" />
+                <span className={s.stillTitle}>{film.title}</span>
+                {preview && (
+                  <button
+                    className={s.picture}
+                    onClick={followLeader}
+                    type="button"
+                    aria-label="Tilbake til filmene"
+                  />
+                )}
+              </div>
             ) : (
               <VideoNightTv
                 key={film.id + "-" + playing + "-" + !!preview}
@@ -358,7 +382,7 @@ export default function VideoNight({
                     type="button"
                     className={s.case + " " + materials.stock}
                     data-stock={stock}
-                    {...drag}
+                    {...(simple ? {} : drag)}
                     aria-keyshortcuts="Shift+Enter"
                     onKeyDown={(event) => {
                       if (event.key === "Enter" && event.shiftKey) {
@@ -377,6 +401,7 @@ export default function VideoNight({
                     }
                     aria-pressed={voted}
                     onPointerMove={(event) => {
+                      if (simple) return;
                       drag.onPointerMove(event);
                       if (event.pointerType !== "mouse" || event.buttons)
                         return;
@@ -397,7 +422,8 @@ export default function VideoNight({
                       );
                     }}
                     onClick={() => {
-                      followLeader();
+                      if (simple && !live) previewFilm(movie.id);
+                      else followLeader();
                       toggle(movie.id);
                     }}
                   >
@@ -472,8 +498,12 @@ export default function VideoNight({
                       icon={preview?.date === date ? "stop" : "play"}
                       label={
                         (preview?.date === date
-                          ? "Stopp trailer for "
-                          : "Se trailer for ") + label
+                          ? simple
+                            ? "Lukk stillbilde for "
+                            : "Stopp trailer for "
+                          : simple
+                            ? "Vis stillbilde for "
+                            : "Se trailer for ") + label
                       }
                       onClick={(event) => {
                         archiveTrigger.current =

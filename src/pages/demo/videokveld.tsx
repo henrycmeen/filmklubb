@@ -1,4 +1,4 @@
-import VideoNight from "@/components/VideoNight";
+import DemoHome from "../index";
 // An opt-in local installation. No club slug, vote API or member data.
 export function getServerSideProps() {
   return process.env.FILMKLUBB_VIDEO_DEMO === "1"
@@ -7,5 +7,5 @@ export function getServerSideProps() {
 }
 
 export default function Demo() {
-  return <VideoNight />;
+  return <DemoHome />;
 }

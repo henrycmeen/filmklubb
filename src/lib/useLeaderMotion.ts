@@ -26,7 +26,12 @@ export function useLeaderMotion(
 
   useLayoutEffect(() => {
     const list = listRef.current;
-    if (!list) return;
+    if (
+      !list ||
+      typeof ResizeObserver === "undefined" ||
+      list.closest('[data-simple="true"]')
+    )
+      return;
 
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const active = animations.current;
@@ -60,7 +65,12 @@ export function useLeaderMotion(
 
   useLayoutEffect(() => {
     const list = listRef.current;
-    if (!list) return;
+    if (
+      !list ||
+      typeof ResizeObserver === "undefined" ||
+      list.closest('[data-simple="true"]')
+    )
+      return;
 
     const positions = measure(list);
     const before = previous.current;
